@@ -60,7 +60,23 @@ async function put(it: Item) {
 }
 const dayOf = (it: Item) => it.plan_date || it.due || null;
 const sortKey = (it: Item) => (it.due || it.plan_date || "9999-12-31") + " " + (it.plan_time || "99:99");
-const byDue = (a: Item, b: Item) => sortKey(a).localeCompare(sortKey(b));
+const byDue = (a: Item, b: Item) => {
+  const ka = sortKey(a), kb = sortKey(b);
+  return ka < kb ? -1 : ka > kb ? 1 : (a.created_at || "").localeCompare(b.created_at || "");
+};
+// アプリの ToDo と同じ並び（logic.js の orderTodo と同じ規則）: 長押しで並べ替えたもの（sort_order あり）は
+// その順を保ち、並べ替えていないものは期限順で間に差し込む
+function orderTodo(list: Item[]) {
+  const manual = list.filter((it) => it.sort_order != null).sort((a, b) => a.sort_order - b.sort_order);
+  const auto = list.filter((it) => it.sort_order == null).sort(byDue);
+  const out: Item[] = [];
+  let i = 0, j = 0;
+  while (i < manual.length || j < auto.length) {
+    if (j >= auto.length || (i < manual.length && byDue(auto[j], manual[i]) >= 0)) out.push(manual[i++]);
+    else out.push(auto[j++]);
+  }
+  return out;
+}
 function suggestDay(items: Item[], today: string) {
   const c: Record<string, number> = {};
   items.filter((it) => it.status === "active").forEach((it) => { const d = dayOf(it); if (d) c[d] = (c[d] || 0) + 1; });
@@ -104,7 +120,7 @@ const TOOLS: { name: string; description: string; inputSchema: unknown; run: (a:
       const month = all.filter((it) => it.kind === "expense" && it.due?.startsWith(ym) && ["active", "paid", "held"].includes(it.status));
       return {
         today: t,
-        today_items: active.filter((it) => dayOf(it) === t).sort(byDue).map(brief),
+        today_items: orderTodo(active.filter((it) => dayOf(it) === t)).map(brief),
         overdue: active.filter((it) => it.due && it.due < t).sort(byDue).map(brief),
         held: all.filter((it) => it.status === "held").map(brief),
         month_expense_total: month.reduce((s, it) => s + (it.amount || 0), 0),
@@ -114,16 +130,16 @@ const TOOLS: { name: string; description: string; inputSchema: unknown; run: (a:
   },
   {
     name: "list_items",
-    description: "一覧を返す。view: todo（未完了・期限順）/ held（保留中）/ deleted（削除済み）/ done（完了履歴）/ expenses（month の支出）/ day（date の予定）",
+    description: "一覧を返す。view: todo（未完了。アプリの ToDo と同じ並び＝手動で並べ替えた順、それ以外は期限順で差し込む）/ held（保留中）/ deleted（削除済み）/ done（完了履歴）/ expenses（month の支出）/ day（date の予定）",
     inputSchema: S({ view: { type: "string", enum: ["todo", "held", "deleted", "done", "expenses", "day"] },
       date: date("view=day のときの日付"), month: str("view=expenses のときの月 YYYY-MM。省略時は今月") }, ["view"]),
     run: async ({ view, date: d, month }) => {
       const all = await loadAll();
-      if (view === "todo") return all.filter((it) => it.status === "active").sort(byDue).map(brief);
+      if (view === "todo") return orderTodo(all.filter((it) => it.status === "active")).map(brief);
       if (view === "held" || view === "deleted") return all.filter((it) => it.status === view).sort(byDue).map(brief);
       if (view === "done") return all.filter((it) => ["done", "paid"].includes(it.status))
         .sort((a, b) => (b.completed_at || "").localeCompare(a.completed_at || "")).slice(0, 50).map(brief);
-      if (view === "day") { if (!isDate(d)) throw new Error("date が必要です"); return all.filter((it) => it.status === "active" && dayOf(it) === d).sort(byDue).map(brief); }
+      if (view === "day") { if (!isDate(d)) throw new Error("date が必要です"); return orderTodo(all.filter((it) => it.status === "active" && dayOf(it) === d)).map(brief); }
       const ym = month || todayJst().slice(0, 7);
       const l = all.filter((it) => it.kind === "expense" && it.due?.startsWith(ym) && ["active", "paid", "held"].includes(it.status)).sort(byDue);
       return { month: ym, total: l.reduce((s, it) => s + (it.amount || 0), 0), items: l.map(brief) };
@@ -152,6 +168,7 @@ const TOOLS: { name: string; description: string; inputSchema: unknown; run: (a:
       for (const k of ["title", "content", "plan_time", "amount", "recur", "recur_days"]) if (a[k] !== undefined) it[k] = a[k];
       for (const k of ["due", "plan_date"]) if (a[k] !== undefined) it[k] = a[k] === "" ? null : (isDate(a[k]) ? a[k] : it[k]);
       if (a.plan_date !== undefined) it.auto_placed = false;
+      if (a.due !== undefined || a.plan_date !== undefined) it.sort_order = null;   // 日付を変えたら期限順の位置に入り直す（アプリと同じ）
       return brief(await put(it));
     },
   },
@@ -178,7 +195,7 @@ const TOOLS: { name: string; description: string; inputSchema: unknown; run: (a:
     inputSchema: S({ ...ID, due: date("新しい期限") }, ["id"]),
     run: async (a) => {
       const it = await getItem(a.id);
-      it.status = "active"; it.held_at = null;
+      it.status = "active"; it.held_at = null; it.sort_order = null;
       if (isDate(a.due)) it.due = a.due;
       else { it.plan_date = suggestDay((await loadAll()).filter((x) => x.id !== it.id), todayJst()); it.auto_placed = true; }
       return brief(await put(it));

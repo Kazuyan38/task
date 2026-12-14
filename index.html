@@ -589,7 +589,7 @@ function openDay(d) {
 }
 function refreshDaySheet() {
   if (!daySheet) return;
-  const list = all().filter((it) => it.status === 'active' && L.dayOf(it) === dayOpen).sort(L.byDue);
+  const list = L.orderTodo(all().filter((it) => it.status === 'active' && L.dayOf(it) === dayOpen));
   // 日別画面でも ToDo と同じ行（再生 / ¥ ボタン・スワイプ）を使う
   $('#dayList', daySheet).innerHTML = list.length ? `<div class="list">${list.map((it) => renderRow(it, 'todo')).join('')}</div>` : renderList([], 'day');
 }
