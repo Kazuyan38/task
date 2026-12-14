@@ -78,3 +78,16 @@ test('mergeRemote は新しい方を採る', () => {
   assert.equal(m.a.title, 'L');
   assert.equal(m.b.title, 'new');
 });
+
+test('orderTodo は手動の順を保ち、未並べ替えは期限順で差し込む', () => {
+  const items = [
+    t({ id: 'a', due: '2026-12-20', sort_order: 2 }),
+    t({ id: 'b', due: '2026-12-15', sort_order: 1 }),
+    t({ id: 'c', due: '2026-12-16', sort_order: 3 }),
+    t({ id: 'n', due: '2026-12-18' }),
+    t({ id: 'z' }),
+  ];
+  // 手動の順 b → a → c は崩さない。n は a(12/20) より前に入り、期限なし z は最後
+  assert.deepEqual(L.listView(items, 'todo').map((x) => x.id), ['b', 'n', 'a', 'c', 'z']);
+  assert.deepEqual(L.orderTodo([t({ id: 'x', sort_order: 2 }), t({ id: 'y', sort_order: 1 })]).map((x) => x.id), ['y', 'x']);
+});

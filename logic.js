@@ -63,6 +63,7 @@
 
   function listView(items, view) {
     const st = { todo: 'active', held: 'held', deleted: 'deleted' }[view];
+    if (view === 'todo') return orderTodo(items.filter((it) => it.status === 'active'));
     if (st) return items.filter((it) => it.status === st).sort(byDue);
     if (view === 'done') {
       return items
@@ -70,6 +71,20 @@
         .sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || ''));
     }
     return [];
+  }
+
+  // ToDo の並び: 長押しで並べ替えたもの（sort_order あり）はその順を保ち、
+  // まだ並べ替えていないものは期限順で間に差し込む（整列済みの 2 列をマージする）
+  function orderTodo(list) {
+    const manual = list.filter((it) => it.sort_order != null).sort((a, b) => a.sort_order - b.sort_order);
+    const auto = list.filter((it) => it.sort_order == null).sort(byDue);
+    const out = [];
+    let i = 0, j = 0;
+    while (i < manual.length || j < auto.length) {
+      if (j >= auto.length || (i < manual.length && byDue(auto[j], manual[i]) >= 0)) out.push(manual[i++]);
+      else out.push(auto[j++]);
+    }
+    return out;
   }
 
   // リスケが必要なもの: 期限を過ぎても終わっていないもの
@@ -120,7 +135,7 @@
   }
 
   const api = {
-    ymd, parseYmd, addDays, addMonths, dayOf, countByDay, suggestDay, byDue, listView,
+    ymd, parseYmd, addDays, addMonths, dayOf, countByDay, suggestDay, byDue, listView, orderTodo,
     overdue, stalePlaced, nextDue, expensesIn, monthRange, heldTooLong, mergeRemote,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

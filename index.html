@@ -19,12 +19,16 @@
     --glass: linear-gradient(140deg, rgba(255,255,255,.17), rgba(255,255,255,.04) 55%, rgba(255,255,255,.09));
     --glass-border: rgba(255,255,255,.2);
     --u: 8px;
+    /* 端末の上下の安全域。iOS が env() を 0 で返す不具合のときは JS が実測値で上書きする */
+    --top: env(safe-area-inset-top); --bot: env(safe-area-inset-bottom);
     --fs-s: 12px; --fs-m: 15px; --fs-l: 20px; --fs-xl: 44px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; overflow-x: hidden; max-width: 100%; background: var(--bg); color: var(--fg);
+  html, body { margin: 0; background: var(--bg); color: var(--fg);
     font-family: -apple-system, system-ui, "Hiragino Sans", "Yu Gothic", sans-serif; font-size: var(--fs-m);
     -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+  /* body を独自のスクロール領域にしない（overflow:hidden を html と body の両方に付けると iOS でスクロールが止まることがある） */
+  body { min-height: 100vh; overflow-x: clip; -webkit-touch-callout: none; }
   input, textarea, select { -webkit-user-select: text; user-select: text; }
   /* ガラスが映り込む下地（純黒だとすりガラスが見えないため、ごく薄い灰の光を置く） */
   body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
@@ -40,24 +44,31 @@
   .glass:active { transform: scale(.96); }
 
   header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: var(--u);
-    padding: calc(16px + env(safe-area-inset-top)) 16px 12px; background: linear-gradient(#000 60%, rgba(0,0,0,0)); }
+    padding: calc(24px + var(--top)) 16px 12px; background: linear-gradient(#000 60%, rgba(0,0,0,0)); }
   header h1 { margin: 0; font-size: var(--fs-l); font-weight: 700; flex: 1; letter-spacing: .02em; }
   .pill { height: 36px; padding: 0 14px; border-radius: 18px; display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-m); }
-  .icon-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
-  .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
-  .sync-dot.ok { background: var(--sub); } .sync-dot.pending { background: #fff; }
+  .icon-btn { position: relative; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+  /* 歯車の右上の小さな点: 白＝未送信あり、灰＝同期エラー */
+  .sync-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; display: none; }
+  .sync-dot.pending { display: block; background: #fff; } .sync-dot.err { display: block; background: var(--sub); }
   #viewSel { appearance: none; -webkit-appearance: none; color: var(--fg); font: inherit; font-weight: 600;
     padding-right: 30px; background-image: linear-gradient(45deg, transparent 50%, #fff 50%), linear-gradient(135deg, #fff 50%, transparent 50%), var(--glass);
     background-position: calc(100% - 16px) 16px, calc(100% - 11px) 16px, 0 0; background-size: 5px 5px, 5px 5px, 100% 100%; background-repeat: no-repeat; }
   #viewSel option { background: #1c1c1e; color: #fff; }
 
-  main { padding: 0 16px calc(170px + env(safe-area-inset-bottom)); }
+  main { padding: 4px 16px calc(170px + var(--bot)); }
   .empty { color: var(--sub); text-align: center; padding: 64px 0; font-size: var(--fs-m); }
 
   /* リスト */
   .list { display: flex; flex-direction: column; gap: 10px; }
   /* 各タスクは丸角のカード。row-in と row-acts は同じ地色にしてスワイプ時に下の案内文を隠す */
-  .row { position: relative; overflow: hidden; border-radius: 16px; border: 1px solid rgba(255,255,255,.12); background: var(--card); }
+  .row { position: relative; overflow: hidden; border-radius: 16px; border: 1px solid rgba(255,255,255,.12); background: var(--card);
+    transition: transform .18s ease; }
+  /* 行の中のボタンは地が不透明なので、重いすりガラス処理を外す（行が多いと iPhone でスクロールが詰まる） */
+  .row .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* 長押しで持ち上げた行 */
+  .row.lifted { z-index: 4; transition: none; border-color: rgba(255,255,255,.35); box-shadow: 0 16px 40px rgba(0,0,0,.8); }
+  body.reordering .row-bg { visibility: hidden; }
   .row-bg { position: absolute; inset: 0; display: flex; justify-content: space-between; align-items: center;
     padding: 0 20px; color: var(--sub); font-size: var(--fs-s); font-weight: 600; }
   .row-in { position: relative; display: flex; align-items: center; gap: 12px; padding: 14px 2px; background: var(--bg);
@@ -73,24 +84,24 @@
   .row-acts button { flex: 1; height: 44px; border-radius: 22px; font-weight: 600; }
 
   /* 下部タブと＋ */
-  .tabbar { position: fixed; left: 16px; right: 16px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 10;
+  .tabbar { position: fixed; left: 16px; right: 16px; bottom: calc(12px + var(--bot)); z-index: 10;
     height: 64px; border-radius: 32px; display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px; }
   .tab { border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--sub); font-size: 11px; }
   .tab svg { width: 22px; height: 22px; }
   .tab.on { color: #fff; background: rgba(255,255,255,.12); box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
-  .fab { position: fixed; right: 20px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 10;
+  .fab { position: fixed; right: 20px; bottom: calc(92px + var(--bot)); z-index: 10;
     width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; font-weight: 300; }
-  .stopbar { position: fixed; left: 16px; right: 16px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 40;
+  .stopbar { position: fixed; left: 16px; right: 16px; bottom: calc(12px + var(--bot)); z-index: 40;
     height: 64px; border-radius: 32px; display: grid; place-items: center; font-size: var(--fs-l); font-weight: 700; letter-spacing: .1em; }
 
   /* シート（全画面の重ね画面） */
   .sheet { position: fixed; inset: 0; z-index: 30; background: #000; display: flex; flex-direction: column;
     animation: up .22s ease; }
   @keyframes up { from { transform: translateY(24px); opacity: 0; } }
-  .sheet-head { display: flex; align-items: center; gap: var(--u); padding: calc(16px + env(safe-area-inset-top)) 16px 12px; }
+  .sheet-head { display: flex; align-items: center; gap: var(--u); padding: calc(24px + var(--top)) 16px 12px; }
   .sheet-head h2 { flex: 1; margin: 0; font-size: var(--fs-l); text-align: center; }
   .sheet-head .sp { width: 72px; }
-  .sheet-body { flex: 1; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; padding: 8px 16px calc(120px + env(safe-area-inset-bottom)); }
+  .sheet-body { flex: 1; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; padding: 8px 16px calc(120px + var(--bot)); }
   .field { margin-bottom: 16px; }
   .field label { display: block; color: var(--sub); font-size: var(--fs-s); margin-bottom: 6px; }
   .field input, .field textarea, .field select { width: 100%; background: rgba(255,255,255,.06); color: #fff; border: 1px solid var(--line);
@@ -138,7 +149,7 @@
   .legend .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .legend .pc { color: var(--sub); font-size: var(--fs-s); width: 44px; text-align: right; }
 
-  .toast { position: fixed; left: 16px; right: 16px; bottom: calc(160px + env(safe-area-inset-bottom)); z-index: 50;
+  .toast { position: fixed; left: 16px; right: 16px; bottom: calc(160px + var(--bot)); z-index: 50;
     border-radius: 18px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; animation: up .2s ease; }
   .toast span { flex: 1; } .toast button { font-weight: 700; padding: 8px 4px; }
 
@@ -168,7 +179,7 @@
     <option value="deleted">削除済み</option>
     <option value="done">完了履歴</option>
   </select>
-  <button id="settingsBtn" class="icon-btn glass" aria-label="設定"><span id="syncDot" class="sync-dot"></span></button>
+  <button id="settingsBtn" class="icon-btn glass" aria-label="設定"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span id="syncDot" class="sync-dot"></span></button>
 </header>
 
 <main id="main"></main>
@@ -242,12 +253,19 @@ function newItem(kind, fields) {
   const now = new Date().toISOString();
   return { id: uid(), kind, title: '', content: '', due: null, plan_date: null, plan_time: null, auto_placed: false,
     status: 'active', held_at: null, hold_notified: false, focus_sec: 0, amount: null, recur: 'none', recur_days: null,
-    next_id: null, completed_at: null, created_at: now, updated_at: now, ...fields };
+    next_id: null, completed_at: null, sort_order: null, created_at: now, updated_at: now, ...fields };
 }
 
 // ===== 認証と同期（Supabase REST を直接呼ぶ。外部ライブラリなし）=====
+// iOS のホーム画面アプリは復帰直後などに通信が返らないまま止まることがある。
+// 待ち続けると同期中フラグが立ったままになり以後の同期が止まるので、時間で打ち切る
+function fetchT(url, opt = {}, ms = 15000) {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), ms);
+  return fetch(url, { ...opt, signal: ac.signal }).finally(() => clearTimeout(t));
+}
 async function authCall(grant, body) {
-  const r = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=${grant}`, {
+  const r = await fetchT(`${SUPABASE_URL}/auth/v1/token?grant_type=${grant}`, {
     method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error_description || j.msg || j.message || `HTTP ${r.status}`);
@@ -263,7 +281,7 @@ async function token() {
   return session.access_token;
 }
 async function rest(path, opt = {}) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { ...opt,
+  const r = await fetchT(`${SUPABASE_URL}/rest/v1/${path}`, { ...opt,
     headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json', ...(opt.headers || {}) } });
   if (r.status === 401) { session = null; store.set('session', null); showLogin('もう一度ログインしてください'); throw new Error('401'); }
   if (!r.ok) throw new Error(`HTTP ${r.status} ${await r.text()}`);
@@ -271,7 +289,7 @@ async function rest(path, opt = {}) {
 }
 
 const COLS = ['id', 'kind', 'title', 'content', 'due', 'plan_date', 'plan_time', 'auto_placed', 'status', 'held_at', 'hold_notified',
-  'focus_sec', 'amount', 'recur', 'recur_days', 'next_id', 'completed_at', 'created_at', 'updated_at'];
+  'focus_sec', 'amount', 'recur', 'recur_days', 'next_id', 'completed_at', 'sort_order', 'created_at', 'updated_at'];
 let syncing = false, syncTimer = null, lastSyncAt = store.get('lastSyncAt', null), syncErr = null;
 function scheduleSync(ms = 800) { clearTimeout(syncTimer); syncTimer = setTimeout(sync, ms); }
 async function sync() {
@@ -300,7 +318,7 @@ async function sync() {
 }
 function paintSync() {
   const d = $('#syncDot');
-  d.className = 'sync-dot ' + (dirty.size ? 'pending' : lastSyncAt && !syncErr ? 'ok' : '');
+  d.className = 'sync-dot ' + (dirty.size ? 'pending' : syncErr ? 'err' : '');
 }
 
 // ===== 画面状態 =====
@@ -309,6 +327,7 @@ let calMonth = today().slice(0, 7), expMonth = today().slice(0, 7);
 let openRow = null;
 
 function render() {
+  if (ro) return;   // 並べ替え中に同期で一覧を描き直すと掴んでいる行が消えるので、離してから描く
   $('#title').textContent = { todo: 'ToDo', schedule: 'スケジュール', expense: '支出期限' }[tab];
   $('#viewSel').classList.toggle('hidden', tab !== 'todo');
   $('#fab').classList.toggle('hidden', tab === 'schedule' || (tab === 'todo' && view !== 'todo'));
@@ -436,8 +455,10 @@ function editTask(it, preset = {}) {
   $('#fSave', s).onclick = () => {
     it.title = $('#fTitle', s).value.trim() || '（無題）';
     it.content = $('#fContent', s).value;
+    const prevDue = it.due, prevPlan = it.plan_date;
     it.due = $('#fDue', s).value || null;
     const plan = $('#fPlan', s).value || null;
+    if (it.due !== prevDue || plan !== prevPlan) it.sort_order = null;   // 日付を変えたら期限順の位置に入り直す
     it.plan_time = $('#fTime', s).value || null;
     if (plan !== it.plan_date) it.auto_placed = false;
     it.plan_date = plan;
@@ -514,7 +535,7 @@ function pay(it) {
 }
 function suggestFor(it) {
   const d = L.suggestDay(all().filter((x) => x.id !== it.id), today());
-  save({ ...it, status: 'active', plan_date: d, auto_placed: true, held_at: null });
+  save({ ...it, status: 'active', plan_date: d, auto_placed: true, held_at: null, sort_order: null });
   openRow = null; render(); toast(`${fmtDay(d)} に入れました`);
 }
 
@@ -591,7 +612,7 @@ function checkReschedule() {
   $('#rsList', s).onclick = (e) => {
     const b = e.target.closest('[data-rs]'); if (!b) return;
     const it = items[b.dataset.rs];
-    pickDate(it.title, L.addDays(today(), 1), (d) => { save({ ...it, due: d }); paintR(); });
+    pickDate(it.title, L.addDays(today(), 1), (d) => { save({ ...it, due: d, sort_order: null }); paintR(); });
   };
 }
 function housekeeping() { checkReschedule(); }
@@ -628,7 +649,7 @@ async function enablePush(out) {
 }
 async function testPush(out) {
   try {
-    const r = await fetch(`${SUPABASE_URL}/functions/v1/notify?test=1`, { method: 'POST', headers: { Authorization: 'Bearer ' + await token(), apikey: SUPABASE_KEY } });
+    const r = await fetchT(`${SUPABASE_URL}/functions/v1/notify?test=1`, { method: 'POST', headers: { Authorization: 'Bearer ' + await token(), apikey: SUPABASE_KEY } });
     out.textContent = r.ok ? 'テスト通知を送りました' : 'テスト通知に失敗しました: ' + await r.text();
   } catch (e) { out.textContent = 'テスト通知に失敗しました: ' + e.message; }
 }
@@ -670,16 +691,28 @@ $('#loginForm').onsubmit = async (e) => {
   }
 };
 
-// ===== スワイプとタップ =====
-let drag = null;
+// ===== スワイプ・長押しの並べ替え・タップ =====
+const LONG_MS = 400;          // これだけ指を止めると並べ替えになる
+let drag = null;              // 左右スワイプ（と長押し待ち）
+let ro = null;                // 並べ替え中
+let suppressUntil = 0;        // スワイプや並べ替えの直後に来るクリックを無視する
+
 document.addEventListener('pointerdown', (e) => {
+  if (ro) return;
   const inner = e.target.closest('.row-in.sw');
   if (!inner || e.target.closest('button')) return;
-  drag = { el: inner, x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId };
+  drag = { el: inner, x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId, lp: null };
+  if (inner.closest('#main') && tab === 'todo' && view === 'todo') {
+    const d = drag;
+    d.lp = setTimeout(() => { if (drag === d) startReorder(d); }, LONG_MS);
+  }
 });
 document.addEventListener('pointermove', (e) => {
+  if (ro) { if (e.pointerId === ro.id) ro.y = e.clientY; return; }
   if (!drag || e.pointerId !== drag.id) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.cy = e.clientY;
+  if (Math.abs(dx) > 8 || Math.abs(dy) > 8) clearTimeout(drag.lp);
   if (!drag.on) {
     if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
     if (Math.abs(dx) > 10) { drag.on = true; drag.el.classList.add('drag'); try { drag.el.setPointerCapture(e.pointerId); } catch {} }
@@ -688,22 +721,86 @@ document.addEventListener('pointermove', (e) => {
 });
 function endDrag() {
   if (!drag) return;
-  const { el, dx, on } = drag; drag = null;
+  const { el, dx, on, lp } = drag; drag = null;
+  clearTimeout(lp);
   el.classList.remove('drag');
   if (!on) return;
+  suppressUntil = Date.now() + 350;
   const it = items[el.parentElement.dataset.id];
+  if (!it) { render(); return; }   // 同期で行が入れ替わっていたら何もしない
   const W = el.offsetWidth;
   if (dx < -80) { el.style.transform = `translateX(${-W}px)`; setTimeout(() => hold(it), 180); }
   else if (dx > 80) { el.style.transform = ''; (it.kind === 'expense' ? editExpense : editTask)(it); }
   else el.style.transform = '';
-  suppressClick = true; setTimeout(() => (suppressClick = false), 50);
 }
-let suppressClick = false;
-document.addEventListener('pointerup', endDrag);
-document.addEventListener('pointercancel', endDrag);
+
+function startReorder(d) {
+  drag = null;
+  const row = d.el.parentElement;
+  const rows = [...$('#main').querySelectorAll('.row[data-v="todo"]')];
+  const from = rows.indexOf(row);
+  if (from < 0 || !row.isConnected) return;
+  d.el.classList.remove('drag'); d.el.style.transform = '';
+  const mids = rows.map((r) => { const b = r.getBoundingClientRect(); return b.top + scrollY + b.height / 2; });
+  const y = d.cy ?? d.y;
+  ro = { row, rows, mids, from, to: from, id: d.id, y, y0: y, sy0: scrollY, step: row.offsetHeight + 10 };
+  row.classList.add('lifted');
+  document.body.classList.add('reordering');
+  if (navigator.vibrate) navigator.vibrate(10);
+  ro.raf = requestAnimationFrame(reorderFrame);
+}
+function reorderFrame() {
+  if (!ro) return;
+  // 画面の上下の端に近づけたら自動でスクロールする
+  const topEdge = 110, botEdge = innerHeight - 180;
+  const v = ro.y < topEdge ? -Math.ceil((topEdge - ro.y) / 8) : ro.y > botEdge ? Math.ceil((ro.y - botEdge) / 8) : 0;
+  if (v) window.scrollBy(0, v);
+  const dy = ro.y - ro.y0 + (scrollY - ro.sy0);
+  ro.row.style.transform = `translateY(${dy}px) scale(1.02)`;
+  const c = ro.mids[ro.from] + dy;
+  let to = ro.from;
+  ro.mids.forEach((m, i) => { if (i < ro.from && c < m) to = Math.min(to, i); if (i > ro.from && c > m) to = Math.max(to, i); });
+  ro.to = to;
+  ro.rows.forEach((r, i) => {
+    if (i === ro.from) return;
+    const sh = i > ro.from && i <= to ? -ro.step : i < ro.from && i >= to ? ro.step : 0;
+    r.style.transform = sh ? `translateY(${sh}px)` : '';
+  });
+  ro.raf = requestAnimationFrame(reorderFrame);
+}
+function endReorder() {
+  cancelAnimationFrame(ro.raf);
+  const { rows, from, to } = ro;
+  ro = null;
+  document.body.classList.remove('reordering');
+  suppressUntil = Date.now() + 500;
+  const ids = rows.map((r) => r.dataset.id);
+  if (from !== to) { const [m] = ids.splice(from, 1); ids.splice(to, 0, m); saveOrder(ids); }
+  else render();
+}
+// 並べ替えた一覧の順番を全件に振り直して 1 回で保存する
+function saveOrder(ids) {
+  const now = new Date().toISOString();
+  ids.forEach((id, i) => {
+    const it = items[id];
+    if (!it || it.sort_order === i + 1) return;
+    items[id] = { ...it, sort_order: i + 1, updated_at: now };
+    dirty.add(id);
+  });
+  persist(); render(); scheduleSync();
+}
+function onPointerEnd(e) {
+  if (ro) { if (e.pointerId === ro.id) endReorder(); return; }
+  endDrag();
+}
+document.addEventListener('pointerup', onPointerEnd);
+document.addEventListener('pointercancel', onPointerEnd);
+// 並べ替え中と横スワイプ中は画面のスクロールを止める（止めないと iOS がスクロールを始めて指を見失う）
+document.addEventListener('touchmove', (e) => { if (ro || (drag && drag.on)) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('.row')) e.preventDefault(); });
 
 document.addEventListener('click', (e) => {
-  if (suppressClick) return;
+  if (Date.now() < suppressUntil) return;
   const tabB = e.target.closest('[data-tab]');
   if (tabB) { tab = tabB.dataset.tab; openRow = null; closeAllSheets(); render(); window.scrollTo(0, 0); return; }
   const cal = e.target.closest('[data-cal]');
@@ -721,7 +818,7 @@ document.addEventListener('click', (e) => {
   if (act === 'play') { startFocus(it); return; }
   if (act === 'pay') { pay(it); return; }
   if (act === 'suggest') { suggestFor(it); return; }
-  if (act === 'resched') { pickDate(it.title, it.due, (d) => { save({ ...it, status: 'active', due: d, held_at: null }); openRow = null; render(); toast('ToDo に戻しました'); }); return; }
+  if (act === 'resched') { pickDate(it.title, it.due, (d) => { save({ ...it, status: 'active', due: d, held_at: null, sort_order: null }); openRow = null; render(); toast('ToDo に戻しました'); }); return; }
   if (act === 'restore') { save({ ...it, status: 'active' }); openRow = null; render(); toast('復元しました'); return; }
   if (act === 'purge') { save({ ...it, status: 'purged' }); openRow = null; render(); toast('完全に削除しました'); return; }
   if (v === 'held' || v === 'deleted') { openRow = openRow === it.id ? null : it.id; render(); return; }
@@ -736,6 +833,26 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { sy
 setInterval(() => { if (!document.hidden) sync(); }, 60000);
 
 // ===== 起動 =====
+// iOS のホーム画面アプリで env(safe-area-inset-*) が 0 のまま返り、画面がステータスバーの裏まで上がる不具合への保険。
+// 画面の高さとほぼ同じ高さで描かれている（＝ステータスバーの裏から始まっている）のに 0 なら、機種の標準値を入れる
+function fixInsets() {
+  const p = document.createElement('div');
+  p.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;height:env(safe-area-inset-top);width:env(safe-area-inset-bottom)';
+  document.body.appendChild(p);
+  const top = p.offsetHeight, bot = p.offsetWidth;
+  p.remove();
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const portrait = innerHeight > innerWidth;
+  const root = document.documentElement.style;
+  if (standalone && portrait && top < 20 && screen.height - innerHeight < 20) {
+    root.setProperty('--top', (screen.height >= 852 ? 59 : screen.height >= 812 ? 47 : 20) + 'px');
+  } else root.removeProperty('--top');
+  if (standalone && portrait && bot === 0 && screen.height >= 812 && screen.height - innerHeight < 20) root.setProperty('--bot', '34px');
+  else root.removeProperty('--bot');
+}
+fixInsets();
+setTimeout(fixInsets, 500);
+window.addEventListener('resize', fixInsets);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   // 新しい版の Service Worker に切り替わったら 1 回だけ読み直す（初回インストール時は読み直さない）
   const hadController = !!navigator.serviceWorker.controller;

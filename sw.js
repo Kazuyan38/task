@@ -1,5 +1,5 @@
 // task の Service Worker: アプリ本体をキャッシュしてオフラインで開けるようにし、プッシュ通知を表示する
-const CACHE = 'task-v2';
+const CACHE = 'task-v3';
 const SHELL = ['./', './index.html', './logic.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
