@@ -3,6 +3,9 @@
 期限を忘れず、先延ばしを防ぐ ToDo・スケジュール・支出期限アプリ（iPhone 向け PWA）。
 設計書: Google ドキュメント「完了型todo兼スケジュールアプリ」。
 
+- 公開 URL: https://kazuyan38.github.io/task/
+- リポジトリ: https://github.com/Kazuyan38/task
+
 ## 構成
 
 | 部分 | 場所 | 役割 |
@@ -26,7 +29,7 @@
 
 ## iPhone で使う
 
-1. 公開 URL を Safari で開く → 共有ボタン →「ホーム画面に追加」
+1. https://kazuyan38.github.io/task/ を Safari で開く → 共有ボタン →「ホーム画面に追加」
 2. ホーム画面の task を開いてログイン
 3. 右上の丸ボタン（設定）→「毎朝7時の通知をオンにする」→ 許可 →「テスト通知を送る」で届くか確認
 
