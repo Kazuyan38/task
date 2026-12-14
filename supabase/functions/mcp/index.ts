@@ -246,6 +246,40 @@ const TOOLS: { name: string; description: string; inputSchema: unknown; run: (a:
     },
   },
   {
+    name: "move_task",
+    description: "ToDo の並び順を変える（アプリで長押しして並べ替えるのと同じ）。id のタスクを、position（1 始まりの順位）か、" +
+      "before_id の直前・after_id の直後のどれか 1 つで指定した位置へ動かす。並べ替えた後は ToDo 全件の手動順として保存される。" +
+      "期限や取り組む日を後で変えると、そのタスクは期限順の位置に戻る。",
+    inputSchema: S({ ...ID, position: { type: "integer", description: "移動先の順位（1 が一番上）" },
+      before_id: str("この id のタスクの直前へ"), after_id: str("この id のタスクの直後へ") }, ["id"]),
+    run: async (a) => {
+      const modes = ["position", "before_id", "after_id"].filter((k) => a[k] !== undefined && a[k] !== null && a[k] !== "");
+      if (modes.length !== 1) throw new Error("position・before_id・after_id のどれか 1 つだけを指定してください");
+      const list = orderTodo((await loadAll()).filter((it) => it.status === "active"));
+      const from = list.findIndex((it) => it.id === a.id);
+      if (from < 0) throw new Error(`id ${a.id} は ToDo（未完了）にありません`);
+      const [moving] = list.splice(from, 1);
+      let to: number;
+      if (modes[0] === "position") {
+        if (!Number.isInteger(a.position) || a.position < 1) throw new Error("position は 1 以上の整数で指定してください");
+        to = Math.min(a.position - 1, list.length);
+      } else {
+        const ref = modes[0] === "before_id" ? a.before_id : a.after_id;
+        if (ref === a.id) throw new Error("自分自身は基準にできません");
+        const k = list.findIndex((it) => it.id === ref);
+        if (k < 0) throw new Error(`id ${ref} は ToDo（未完了）にありません`);
+        to = modes[0] === "before_id" ? k : k + 1;
+      }
+      list.splice(to, 0, moving);
+      // アプリの saveOrder と同じく、ToDo 全件に 1 からの順番を振り直し、変わったものだけ保存する
+      const now = new Date().toISOString(), uid = await owner();
+      const changed = list.map((it, i) => ({ it, n: i + 1 })).filter(({ it, n }) => it.sort_order !== n)
+        .map(({ it, n }) => { const row = { ...it, sort_order: n, user_id: uid, updated_at: now }; delete row.synced_at; return row; });
+      if (changed.length) { const { error } = await sb.from("items").upsert(changed); if (error) throw error; }
+      return { moved: brief(moving), position: to + 1, todo: list.map((it) => ({ id: it.id, title: it.title })) };
+    },
+  },
+  {
     name: "suggest_day",
     description: "明日から3日間で予定が一番少ない日を返す。",
     inputSchema: S({}),

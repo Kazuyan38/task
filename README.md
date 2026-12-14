@@ -40,7 +40,7 @@ iPhone の Web 通知はホーム画面に追加したアプリからしか届�
 - URL: `https://ltnjzeirssmjtxoyusqt.supabase.co/functions/v1/mcp`
 - 認証: ヘッダー `Authorization: Bearer <MCP_TOKEN>`。ヘッダーを設定できないクライアントは URL 末尾に `?key=<MCP_TOKEN>`
 - 方式: Streamable HTTP（JSON 応答）
-- ツール: `get_overview` `list_items` `add_task` `update_item` `complete_task` `hold_task` `reschedule` `delete_item` `restore_item` `add_expense` `pay_expense` `suggest_day`
+- ツール: `get_overview` `list_items` `add_task` `update_item` `complete_task` `hold_task` `reschedule` `delete_item` `restore_item` `add_expense` `pay_expense` `move_task`（並べ替え） `suggest_day`
 
 Claude Code に登録する例:
 
